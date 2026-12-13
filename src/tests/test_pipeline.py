@@ -10,6 +10,7 @@ Run with: python -m pytest src/tests/test_pipeline.py -v
 """
 
 import sys, os
+from pathlib import Path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import pandas as pd
@@ -20,16 +21,33 @@ except ImportError:
     pytest = None
 import re
 
-BALL_STATE = r"C:\Users\Khushal\pressure_xi\data\ball_state.parquet"
-RAW_MATCHES = r"C:\Users\Khushal\Downloads\cricket_ml_parquet\cricket_ml_parquet\matches.parquet"
+ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = ROOT / "data"
+RAW_DATA_DIR = Path(os.environ.get("RAW_DATA_PATH", DATA_DIR / "raw"))
+BALL_STATE = Path(os.environ.get("BALL_STATE_PATH", DATA_DIR / "ball_state.parquet"))
+RAW_MATCHES = Path(os.environ.get("RAW_MATCHES_PATH", RAW_DATA_DIR / "matches.parquet"))
+
+
+def _read_required_parquet(path, setting_name):
+    if not path.is_file():
+        message = (
+            f"Required test data not found: {path}. "
+            f"Set {setting_name} to its location or provide the documented data files."
+        )
+        if pytest is not None:
+            pytest.skip(message)
+        raise FileNotFoundError(message)
+    return pd.read_parquet(path)
+
 
 @pytest.fixture(scope="module") if pytest else lambda f: f
 def df():
-    return pd.read_parquet(BALL_STATE)
+    return _read_required_parquet(BALL_STATE, "BALL_STATE_PATH")
+
 
 @pytest.fixture(scope="module") if pytest else lambda f: f
 def matches():
-    return pd.read_parquet(RAW_MATCHES)
+    return _read_required_parquet(RAW_MATCHES, "RAW_MATCHES_PATH or RAW_DATA_PATH")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
